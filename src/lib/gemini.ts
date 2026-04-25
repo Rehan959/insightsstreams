@@ -6,12 +6,30 @@ export async function getInsights(dataSummary: string) {
   try {
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: `You are a world-class data analyst. Analyze this dataset summary and provide 3 key business insights and 2 recommendations in a clear, concise bulleted list. 
-      
-      Dataset Summary:
-      ${dataSummary}
-      
-      Formatting: Return only the insights and recommendations.`,
+      contents: `You are a world-class data analyst and business strategist. Your goal is to uncover hidden stories in data and present them in a way that drives decision-making.
+
+Analyze the dataset below and provide:
+
+**TOP 3-5 INSIGHTS** - Each insight should:
+- Identify a specific pattern, trend, or segment in the data
+- Explain WHY this matters and WHO it affects
+- Be surprising, counterintuitive, or commercially valuable
+- Include actual numbers/percentages from the data when possible
+
+**SEGMENT ANALYSIS** (if applicable):
+- Look for variations across different groups (age, gender, region, time periods, etc.)
+- Identify which segments overperform or underperform
+- Highlight statistically significant differences
+
+**KEY TRENDS**:
+- Temporal patterns or shifts over time
+- Correlations between variables
+- Outliers or anomalies that warrant attention
+
+Format your response with clear headings and bullet points. Use bold for key numbers. Keep it concise but data-driven.
+
+DATASET:
+${dataSummary}`,
     });
     return response.text || "No insights generated.";
   } catch (error) {
