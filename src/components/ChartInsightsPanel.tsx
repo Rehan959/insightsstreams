@@ -1,5 +1,4 @@
 import React from 'react';
-import { CheckCircle, AlertTriangle, Lightbulb, Info } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from './ui/card';
 import { cn } from '../lib/utils';
 
@@ -17,25 +16,25 @@ interface InsightsPanelProps {
 
 const insightConfig = {
   success: {
-    icon: CheckCircle,
+    label: 'OK',
     iconColor: 'text-green-400',
     bgColor: 'bg-green-400/10',
     borderColor: 'border-green-400/20',
   },
   warning: {
-    icon: AlertTriangle,
+    label: '!!',
     iconColor: 'text-yellow-400',
     bgColor: 'bg-yellow-400/10',
     borderColor: 'border-yellow-400/20',
   },
   recommendation: {
-    icon: Lightbulb,
+    label: 'Tip',
     iconColor: 'text-blue-400',
     bgColor: 'bg-blue-400/10',
     borderColor: 'border-blue-400/20',
   },
   info: {
-    icon: Info,
+    label: 'i',
     iconColor: 'text-purple-400',
     bgColor: 'bg-purple-400/10',
     borderColor: 'border-purple-400/20',
@@ -47,7 +46,6 @@ export function InsightsPanel({ insights, className }: InsightsPanelProps) {
     <Card className={cn('border-border/50 bg-card', className)}>
       <CardHeader className="pb-3 px-5">
         <div className="flex items-center gap-2">
-          <Lightbulb className="w-4 h-4 text-primary" />
           <CardTitle className="text-sm font-semibold font-[family-name:var(--font-display)]">
             AI Insights & Alerts
           </CardTitle>
@@ -61,7 +59,6 @@ export function InsightsPanel({ insights, className }: InsightsPanelProps) {
         )}
         {insights.map((insight, i) => {
           const config = insightConfig[insight.type];
-          const Icon = config.icon;
           return (
             <div
               key={i}
@@ -71,8 +68,8 @@ export function InsightsPanel({ insights, className }: InsightsPanelProps) {
                 config.borderColor,
               )}
             >
-              <div className={cn('w-7 h-7 rounded-lg flex items-center justify-center shrink-0', config.bgColor)}>
-                <Icon className={cn('w-4 h-4', config.iconColor)} />
+              <div className={cn('w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-[10px] font-bold', config.bgColor, config.iconColor)}>
+                {config.label}
               </div>
               <p className="text-sm text-foreground leading-relaxed pt-0.5">{insight.message}</p>
             </div>

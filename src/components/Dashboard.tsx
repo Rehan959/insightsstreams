@@ -20,21 +20,7 @@ import {
 import {
   TrendingUp,
   TrendingDown,
-  RefreshCw,
   Table,
-  BarChart3,
-  LineChart as LineChartIcon,
-  PieChart as PieChartIcon,
-  DollarSign,
-  Users,
-  ShoppingCart,
-  Activity,
-  ArrowUpRight,
-  ArrowDownRight,
-  DollarSignIcon,
-  UserCheck,
-  CreditCard,
-  Eye,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -184,16 +170,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
               )}
             </div>
           </div>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onReset}
-            className="gap-2 font-medium self-start sm:self-auto shrink-0 border-border/50 hover:border-brand/40 bg-transparent"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Upload Data
-          </Button>
         </motion.div>
 
         {/* Metric Cards */}
@@ -208,27 +184,23 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
                 title: hasData ? 'Total Value' : 'Total Revenue',
                 value: hasData ? (stats?.sum.toLocaleString() ?? '—') : '$1,000,500',
                 trend: hasData ? 12.4 : 18.3,
-                icon: <DollarSignIcon className="w-4 h-4" />,
               },
               {
                 title: hasData ? 'Average' : 'Active Users',
                 value: hasData ? (stats?.avg.toFixed(1) ?? '—') : '4,058',
                 trend: hasData ? -2.1 : 12.5,
                 trendLabel: hasData ? 'from avg' : 'vs last month',
-                icon: <Users className="w-4 h-4" />,
               },
               {
                 title: hasData ? 'Records' : 'New Customers',
                 value: hasData ? data.length.toLocaleString() : '1,284',
                 trend: 8.7,
-                icon: <UserCheck className="w-4 h-4" />,
               },
               {
                 title: hasData ? `${labelKey} Count` : 'Conversion Rate',
                 value: hasData ? stats?.count ?? '—' : '3.2%',
                 trend: hasData ? 0 : 4.1,
                 trendLabel: hasData ? 'data points' : 'this month',
-                icon: <CreditCard className="w-4 h-4" />,
               },
             ].map((metric, i) => (
               <motion.div
@@ -256,9 +228,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
               <CardHeader className="pb-2 px-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-[var(--chart-1)]/15 flex items-center justify-center shadow-sm">
-                      <TrendingUp className="w-5 h-5 text-[var(--chart-1)]" />
-                    </div>
                     <div>
                       <CardTitle className="text-base font-semibold font-[family-name:var(--font-display)]">
                         {hasData ? `${numericKey || labelKey} Over Time` : 'Revenue Over Time'}
@@ -380,9 +349,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
               <Card className="border-border/50 bg-card overflow-hidden">
                 <CardHeader className="pb-3 px-5">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-[var(--chart-2)]/15 flex items-center justify-center">
-                      <PieChartIcon className="w-5 h-5 text-[var(--chart-2)]" />
-                    </div>
                     <div>
                       <CardTitle className="text-base font-semibold font-[family-name:var(--font-display)]">
                         {hasData ? 'Data Distribution' : 'Revenue by Plan'}
@@ -488,9 +454,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
               <Card className="border-border/50 bg-card overflow-hidden">
                 <CardHeader className="pb-3 px-5">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-[var(--chart-3)]/15 flex items-center justify-center">
-                      <BarChart3 className="w-5 h-5 text-[var(--chart-3)]" />
-                    </div>
                     <div>
                       <CardTitle className="text-base font-semibold font-[family-name:var(--font-display)]">
                         {hasData ? 'Value by Category' : 'Revenue by Region'}
@@ -616,7 +579,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
                   </div>
 
                   <h3 className="text-xl font-extrabold mb-4 font-[family-name:var(--font-display)] leading-tight text-foreground">
-                    Executive<br />Insights
+                    Data<br />Summary
                   </h3>
 
                   <AnimatePresence mode="wait">
@@ -660,9 +623,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
             <Card className="border-border/50 bg-card">
               <CardHeader className="pb-4 px-5">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-secondary flex items-center justify-center shadow-sm">
-                    <Table className="w-5 h-5 text-secondary-foreground" />
-                  </div>
                   <div>
                     <CardTitle className="text-base font-semibold font-[family-name:var(--font-display)]">
                       Raw Data Preview
