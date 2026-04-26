@@ -1,5 +1,5 @@
 import React from 'react';
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { Minus } from 'lucide-react';
 import { Card, CardContent } from './ui/card';
 import { cn } from '../lib/utils';
 
@@ -24,7 +24,7 @@ export function MetricCard({
 }: MetricCardProps) {
   const isPositive = trend !== undefined && trend > 0;
   const isNegative = trend !== undefined && trend < 0;
-  const TrendIcon = isPositive ? TrendingUp : isNegative ? TrendingDown : Minus;
+  const TrendIcon = isPositive ? () => <span className="text-xs">↑</span> : isNegative ? () => <span className="text-xs">↓</span> : Minus;
   const trendColor = isPositive
     ? 'text-green-400'
     : isNegative
@@ -46,11 +46,7 @@ export function MetricCard({
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
             {title}
           </p>
-          {icon && (
-            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary/15 transition-colors">
-              {icon}
-            </div>
-          )}
+
         </div>
 
         {/* Value */}
