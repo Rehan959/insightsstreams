@@ -52,11 +52,6 @@ export function InsightsPanel({ insights, className }: InsightsPanelProps) {
         </div>
       </CardHeader>
       <CardContent className="px-5 pb-5 space-y-2.5">
-        {insights.length === 0 && (
-          <p className="text-sm text-muted-foreground text-center py-6">
-            Upload a dataset to see AI-generated insights.
-          </p>
-        )}
         {insights.map((insight, i) => {
           const config = insightConfig[insight.type];
           return (

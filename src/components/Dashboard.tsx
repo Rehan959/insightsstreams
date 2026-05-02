@@ -35,7 +35,6 @@ import type { ChartConfig } from './ui/chart';
 
 import { MetricCard } from './ChartMetricCard';
 import { ChartCard } from './ChartCard';
-import { InsightsPanel, type Insight } from './ChartInsightsPanel';
 import { cn } from '../lib/utils';
 
 // ─── Demo data ───────────────────────────────────────────────────────────────
@@ -67,14 +66,6 @@ const PIE_DATA = [
   { name: 'Growth', value: 30, fill: 'var(--chart-2)' },
   { name: 'Starter', value: 15, fill: 'var(--chart-3)' },
   { name: 'Free', value: 10, fill: 'var(--chart-4)' },
-];
-
-const DEMO_INSIGHTS: Insight[] = [
-  { type: 'success', message: 'Revenue grew 18.3% compared to last year — your fastest growth quarter yet.' },
-  { type: 'success', message: 'North America is your top-performing region at $385K this year.' },
-  { type: 'warning', message: 'Conversion rate dropped 2.1% in September. Consider reviewing onboarding flow.' },
-  { type: 'recommendation', message: 'Enterprise tier shows 94% retention. Prioritize upsells from Growth plan users.' },
-  { type: 'info', message: 'Mobile traffic is up 31% YoY — consider a mobile-optimized checkout experience.' },
 ];
 
 // ─── Chart configs ────────────────────────────────────────────────────────────
@@ -109,8 +100,19 @@ interface DashboardProps {
 
 export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerating, onReset }) => {
   const headers = data.length > 0 ? Object.keys(data[0]) : [];
-  const numericKey = headers.find(h => typeof data[0][h] === 'number');
-  const labelKey = headers.find(h => typeof data[0][h] === 'string' && h.toLowerCase().includes('name')) || headers[0];
+  const numericKey = headers.find((header) =>
+    data.some((row: any) => {
+      const value = row?.[header];
+      return value !== null && value !== '' && !Number.isNaN(Number(value));
+    })
+  );
+  const labelKey =
+    headers.find((header) =>
+      data.some((row: any) => {
+        const value = row?.[header];
+        return typeof value === 'string' && value.trim().length > 0;
+      })
+    ) || headers[0];
   const chartData = data.slice(0, 10);
 
   const hasData = data.length > 0;
@@ -126,11 +128,24 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
 
   const chartDataWithLabel = useMemo(() => {
     if (!hasData || !numericKey) return [];
-    return data.slice(0, 12).map((d: any) => ({
-      [labelKey]: String(d[labelKey] ?? ''),
-      [numericKey]: Number(d[numericKey]),
-    }));
+    return data
+      .map((d: any) => ({
+        [labelKey]: String(d[labelKey] ?? '').trim(),
+        [numericKey]: Number(d[numericKey]),
+      }))
+      .filter((d: any) => d[labelKey] && !Number.isNaN(d[numericKey]))
+      .slice(0, 12);
   }, [hasData, data, labelKey, numericKey]);
+
+  const categoryBarData = useMemo(() => {
+    if (!hasData) return REGION_DATA;
+
+    return chartDataWithLabel.map((entry: any, i: number) => ({
+      name: entry[labelKey],
+      value: entry[numericKey],
+      fill: `hsl(${200 + i * 30}, 70%, 55%)`,
+    }));
+  }, [hasData, chartDataWithLabel, labelKey, numericKey]);
 
   return (
     <div className="dark min-h-screen bg-background transition-colors duration-500">
@@ -477,13 +492,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
                         {/* Horizontal bars */}
                         <ChartContainer config={regionChartConfig} className="min-h-[180px] w-full">
                           <BarChart
-                            data={hasData
-                              ? chartDataWithLabel.map((d: any, i: number) => ({
-                                  name: d[labelKey],
-                                  value: d[numericKey],
-                                  fill: `hsl(${200 + i * 30}, 70%, 55%)`,
-                                }))
-                              : REGION_DATA}
+                            data={categoryBarData}
                             layout="vertical"
                             margin={{ top: 0, right: 10, left: 0, bottom: 0 }}
                             accessibilityLayer
@@ -499,7 +508,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
                             />
                             <YAxis
                               type="category"
-                              dataKey={hasData ? labelKey : 'region'}
+                              dataKey={hasData ? 'name' : 'region'}
                               tickLine={false}
                               tickMargin={8}
                               axisLine={false}
@@ -508,11 +517,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
                             />
                             <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
                             <Bar
-                              dataKey={hasData ? numericKey : 'revenue'}
+                              dataKey={hasData ? 'value' : 'revenue'}
                               radius={[0, 6, 6, 0]}
                               maxBarSize={22}
                             >
-                              {(hasData ? chartDataWithLabel : REGION_DATA).map((entry: any, i: number) => (
+                              {categoryBarData.map((entry: any, i: number) => (
                                 <Cell key={i} fill={hasData ? `hsl(${200 + i * 30}, 70%, 55%)` : entry.fill} />
                               ))}
                             </Bar>
@@ -521,9 +530,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
 
                         {/* Value labels */}
                         <div className="space-y-2 mt-4">
-                          {(hasData ? chartDataWithLabel.slice(0, 4) : REGION_DATA.slice(0, 4)).map((entry: any, i: number) => {
-                            const name = hasData ? entry[labelKey] : entry.region;
-                            const value = hasData ? entry[numericKey] : entry.revenue;
+                          {(hasData ? categoryBarData.slice(0, 4) : REGION_DATA.slice(0, 4)).map((entry: any, i: number) => {
+                            const name = hasData ? entry.name : entry.region;
+                            const value = hasData ? entry.value : entry.revenue;
                             const fill = hasData ? `hsl(${200 + i * 30}, 70%, 55%)` : entry.fill;
                             return (
                               <div key={i} className="flex items-center justify-between">
@@ -547,21 +556,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
           </div>
         </div>
 
-        {/* Bottom section: Insights + AI Analysis */}
+        {/* Bottom section: AI Analysis */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Insights panel */}
-            <div className="lg:col-span-7">
-              <InsightsPanel insights={hasData ? [] : DEMO_INSIGHTS} />
-            </div>
-
-            {/* AI Analysis card */}
-            <div className="lg:col-span-5">
-              <Card className="bg-[var(--card)] border-border/50 overflow-hidden relative min-h-[280px]">
+          <div>
+            <Card className="bg-[var(--card)] border-border/50 overflow-hidden relative min-h-[280px]">
                 {/* Ambient glow orbs */}
                 <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full animate-pulse-glow pointer-events-none"
                   style={{ background: 'radial-gradient(circle, rgba(249,115,22,0.18) 0%, transparent 70%)' }} />
@@ -608,8 +610,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, insights, isGenerati
                     )}
                   </AnimatePresence>
                 </CardContent>
-              </Card>
-            </div>
+            </Card>
           </div>
         </motion.div>
 
