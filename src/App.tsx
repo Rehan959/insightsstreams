@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { FileUpload } from './components/FileUpload';
 import { Dashboard } from './components/Dashboard';
 import { getInsights, suggestCharts, predictColumn } from './lib/groq';
@@ -8,6 +8,10 @@ import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Separator } from './components/ui/separator';
 import { cn } from './lib/utils';
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  Tooltip as RechartsTooltip, ResponsiveContainer, Area, AreaChart, Cell
+} from 'recharts';
 
 export default function App() {
   const [data, setData] = useState<any[]>([]);
@@ -17,6 +21,7 @@ export default function App() {
   const [prompt, setPrompt] = useState("");
   const [predictionResult, setPredictionResult] = useState("");
   const [isPredicting, setIsPredicting] = useState(false);
+  const [matchedColumn, setMatchedColumn] = useState("");
 
   const handleDataLoaded = async (newData: any[]) => {
     setData(newData);
@@ -57,22 +62,25 @@ export default function App() {
 
     setIsPredicting(true);
     setPredictionResult("");
+    setMatchedColumn("");
 
     try {
       const headers = Object.keys(data[0]);
       const sampleRows = data.slice(0, 10);
       const summary = `Columns: ${headers.join(", ")}\nTotal Rows: ${data.length}\nSample Data: ${JSON.stringify(sampleRows)}`;
 
-      // Parse tag name and optional column from prompt
-      // Supports formats like: "sales", "revenue/profit", "age column"
-      const parts = prompt.trim().split(/[\s/,]+/);
-      const tagName = prompt.trim();
-      const columnName = headers.find(h => 
-        h.toLowerCase().includes(parts[0].toLowerCase()) ||
-        parts.some(p => h.toLowerCase().includes(p.toLowerCase()))
-      ) || parts[0];
+      const input = prompt.trim().toLowerCase();
 
-      const prediction = await predictColumn(summary, tagName, columnName);
+      const columnName =
+        headers.find(h => h === prompt.trim()) ||
+        headers.find(h => h.toLowerCase() === input) ||
+        headers.find(h => h.toLowerCase().includes(input)) ||
+        headers.find(h => input.includes(h.toLowerCase())) ||
+        headers[0];
+
+      setMatchedColumn(columnName);
+
+      const prediction = await predictColumn(summary, prompt.trim(), columnName);
       setPredictionResult(prediction);
     } catch (error) {
       setPredictionResult("Failed to generate prediction. Please try again.");
@@ -80,6 +88,68 @@ export default function App() {
       setIsPredicting(false);
     }
   };
+
+  // Build chart data for the predicted column
+  const predictionChartData = useMemo(() => {
+    if (!matchedColumn || data.length === 0) return null;
+    const headers = Object.keys(data[0]);
+
+    // Verify the column actually exists in the data
+    if (!headers.includes(matchedColumn)) return null;
+
+    const isNumeric = data.some((row: any) => typeof row[matchedColumn] === 'number');
+
+    // Find the best label column (a string column different from the matched one)
+    const labelKey = headers.find(h => h !== matchedColumn && typeof data[0][h] === 'string')
+      || headers.find(h => h !== matchedColumn)
+      || headers[0];
+
+    if (isNumeric) {
+      // Show the numeric column values
+      const chartRows = data.slice(0, 20).map((row: any, i: number) => ({
+        label: row[labelKey] != null ? String(row[labelKey]).slice(0, 18) : `Entry ${i + 1}`,
+        value: Number(row[matchedColumn]) || 0,
+      }));
+
+      return {
+        type: 'numeric' as const,
+        labelKey,
+        valueKey: matchedColumn,
+        data: chartRows,
+      };
+    } else {
+      // For text columns, show frequency distribution
+      const freq: Record<string, number> = {};
+      data.forEach((row: any) => {
+        const rawVal = row[matchedColumn];
+        if (rawVal == null || String(rawVal).trim() === '') return; // skip empty
+        const val = String(rawVal).trim();
+        freq[val] = (freq[val] || 0) + 1;
+      });
+
+      // If all values were empty, nothing to chart
+      if (Object.keys(freq).length === 0) return null;
+
+      const sorted = Object.entries(freq)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 15)
+        .map(([label, value]) => ({ label: label.slice(0, 18), value }));
+
+      return {
+        type: 'category' as const,
+        labelKey: matchedColumn,
+        valueKey: 'count',
+        data: sorted,
+      };
+    }
+  }, [matchedColumn, data]);
+
+  const CHART_COLORS = [
+    'hsl(200, 70%, 55%)', 'hsl(230, 70%, 55%)', 'hsl(260, 70%, 55%)',
+    'hsl(290, 70%, 55%)', 'hsl(320, 70%, 55%)', 'hsl(350, 70%, 55%)',
+    'hsl(20, 70%, 55%)', 'hsl(50, 70%, 55%)', 'hsl(80, 70%, 55%)',
+    'hsl(110, 70%, 55%)', 'hsl(140, 70%, 55%)', 'hsl(170, 70%, 55%)',
+  ];
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-brand/10">
@@ -312,19 +382,122 @@ export default function App() {
                         <motion.div
                           initial={{ opacity: 0, y: 10 }}
                           animate={{ opacity: 1, y: 0 }}
-                          className="mt-5 p-4 rounded-xl bg-secondary/50 border border-border/50"
+                          className="mt-5 space-y-5"
                         >
-                          {isPredicting ? (
-                            <div className="space-y-2">
-                              <div className="h-3 bg-muted rounded-full w-full animate-pulse" />
-                              <div className="h-3 bg-muted rounded-full w-4/5 animate-pulse" />
-                              <div className="h-3 bg-muted rounded-full w-3/5 animate-pulse" />
-                            </div>
-                          ) : (
-                            <div className="text-sm leading-relaxed text-foreground whitespace-pre-line">
-                              {predictionResult}
+                          {/* Insights Chart */}
+                          {!isPredicting && predictionChartData && predictionChartData.data.length > 0 && (
+                            <div className="p-4 rounded-xl bg-secondary/50 border border-border/50">
+                              <div className="mb-3">
+                                <p className="text-sm font-semibold text-foreground font-[family-name:var(--font-display)]">
+                                  {predictionChartData.type === 'numeric'
+                                    ? `${matchedColumn} — Value Distribution`
+                                    : `${matchedColumn} — Frequency Breakdown`}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                  {predictionChartData.type === 'numeric'
+                                    ? `X-axis: ${predictionChartData.labelKey}  |  Y-axis: ${matchedColumn} (values)`
+                                    : `X-axis: ${matchedColumn} (categories)  |  Y-axis: Number of occurrences`}
+                                  {' '} - Prediction based on column "{matchedColumn}"
+                                </p>
+                              </div>
+                              <div className="h-72">
+                                <ResponsiveContainer width="100%" height="100%">
+                                  {predictionChartData.type === 'numeric' ? (
+                                    <AreaChart data={predictionChartData.data} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
+                                      <defs>
+                                        <linearGradient id="predGradient" x1="0" y1="0" x2="0" y2="1">
+                                          <stop offset="0%" stopColor="hsl(200, 70%, 55%)" stopOpacity={0.4} />
+                                          <stop offset="100%" stopColor="hsl(200, 70%, 55%)" stopOpacity={0} />
+                                        </linearGradient>
+                                      </defs>
+                                      <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+                                      <XAxis
+                                        dataKey="label"
+                                        tickLine={false}
+                                        tickMargin={8}
+                                        axisLine={false}
+                                        tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }}
+                                        interval={Math.max(0, Math.floor(predictionChartData.data.length / 8))}
+                                      />
+                                      <YAxis
+                                        tickLine={false}
+                                        tickMargin={8}
+                                        axisLine={false}
+                                        tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }}
+                                        tickFormatter={(v: number) => v.toLocaleString()}
+                                      />
+                                      <RechartsTooltip
+                                        contentStyle={{
+                                          background: 'var(--card)',
+                                          border: '1px solid var(--border)',
+                                          borderRadius: '12px',
+                                          fontSize: '12px',
+                                        }}
+                                      />
+                                      <Area
+                                        type="monotone"
+                                        dataKey="value"
+                                        fill="url(#predGradient)"
+                                        stroke="hsl(200, 70%, 55%)"
+                                        strokeWidth={2.5}
+                                        name={matchedColumn}
+                                      />
+                                    </AreaChart>
+                                  ) : (
+                                    <BarChart data={predictionChartData.data} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
+                                      <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+                                      <XAxis
+                                        dataKey="label"
+                                        tickLine={false}
+                                        tickMargin={8}
+                                        axisLine={false}
+                                        tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }}
+                                        interval={0}
+                                        angle={-30}
+                                        textAnchor="end"
+                                        height={50}
+                                      />
+                                      <YAxis
+                                        tickLine={false}
+                                        tickMargin={8}
+                                        axisLine={false}
+                                        tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }}
+                                      />
+                                      <RechartsTooltip
+                                        contentStyle={{
+                                          background: 'var(--card)',
+                                          border: '1px solid var(--border)',
+                                          borderRadius: '12px',
+                                          fontSize: '12px',
+                                        }}
+                                      />
+                                      <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={32} name="Count">
+                                        {predictionChartData.data.map((_: any, i: number) => (
+                                          <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                                        ))}
+                                      </Bar>
+                                    </BarChart>
+                                  )}
+                                </ResponsiveContainer>
+                              </div>
                             </div>
                           )}
+
+                          {/* Text result */}
+                          <div className="p-4 rounded-xl bg-secondary/50 border border-border/50">
+                            {isPredicting ? (
+                              <div className="space-y-2">
+                                <div className="h-3 bg-muted rounded-full w-full animate-pulse" />
+                                <div className="h-3 bg-muted rounded-full w-4/5 animate-pulse" />
+                                <div className="h-3 bg-muted rounded-full w-3/5 animate-pulse" />
+                                <div className="h-40 bg-muted rounded-xl w-full animate-pulse mt-3" />
+                              </div>
+                            ) : (
+                              <div className="text-sm leading-relaxed text-foreground whitespace-pre-line">
+                                {predictionResult}
+                              </div>
+                            )}
+                          </div>
                         </motion.div>
                       )}
                     </CardContent>
